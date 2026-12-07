@@ -63,6 +63,13 @@ declare class RedisSMQ {
 		cb: RedisSMQ.Callback<string>
 	): void;
 	messageExistsAsync(opts: RedisSMQ.MessageExistsOptions): Promise<string>;
+	oldestDueMessage(
+		opts: RedisSMQ.OldestDueMessageOptions,
+		cb: RedisSMQ.Callback<RedisSMQ.OldestDueMessage | {}>
+	): void;
+	oldestDueMessageAsync(
+		opts: RedisSMQ.OldestDueMessageOptions
+	): Promise<RedisSMQ.OldestDueMessage | {}>;
 	receiveMessage(
 		opts: RedisSMQ.ReceiveMessageOptions,
 		cb: RedisSMQ.Callback<RedisSMQ.QueueMessage | {}>
@@ -251,6 +258,8 @@ declare namespace RedisSMQ {
 
 	export interface PopMessageOptions extends BaseOptions {}
 
+	export interface OldestDueMessageOptions extends BaseOptions {}
+
 	export interface DeleteMessageOptions extends BaseOptions {
 		/**
 		 * message id to delete.
@@ -328,6 +337,33 @@ declare namespace RedisSMQ {
 		 * @memberof QueueMessage
 		 */
 		rc: number;
+	}
+
+	export interface OldestDueMessage {
+		/**
+		 * The internal message id.
+		 *
+		 * @type {string}
+		 * @memberof OldestDueMessage
+		 */
+		id: string;
+
+		/**
+		 * Timestamp (epoch in ms, Redis server time) of when this message became
+		 * due, i.e. visible to `receiveMessage`.
+		 *
+		 * @type {number}
+		 * @memberof OldestDueMessage
+		 */
+		dueSince: number;
+
+		/**
+		 * How long this message has been due, in ms, by the Redis server time.
+		 *
+		 * @type {number}
+		 * @memberof OldestDueMessage
+		 */
+		dueFor: number;
 	}
 
 	export interface QueueAttributes {

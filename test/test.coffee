@@ -721,4 +721,157 @@ describe 'Redis-Simple-Message-Queue Test', ->
 			done()
 			return
 		return
+
+	describe 'Oldest due message', ->
+		queue4 =
+			name: "test4oldestdue"
+		q4m1 = null
+		q4m2 = null
+
+		it 'should delete a leftover queue', (done) ->
+			rsmq.deleteQueue {qname: queue4.name}, (err) ->
+				done()
+				return
+			return
+
+		it 'Should fail: oldestDueMessage of bogus queue', (done) ->
+			rsmq.oldestDueMessage {qname: "sdfsdfsdf"}, (err, resp) ->
+				err.message.should.equal("Queue not found")
+				done()
+				return
+			return
+
+		it 'Create a new queue: queue4', (done) ->
+			rsmq.createQueue {qname: queue4.name}, (err, resp) ->
+				should.not.exist(err)
+				resp.should.equal(1)
+				done()
+				return
+			return
+
+		it 'oldestDueMessage of an empty queue. Should return {}', (done) ->
+			rsmq.oldestDueMessage {qname: queue4.name}, (err, resp) ->
+				should.not.exist(err)
+				should.not.exist(resp.id)
+				done()
+				return
+			return
+
+		it 'Send a delayed message', (done) ->
+			rsmq.sendMessage {qname: queue4.name, message: "Later", delay: 10}, (err, resp) ->
+				should.not.exist(err)
+				done()
+				return
+			return
+
+		it 'oldestDueMessage with only a delayed message. Should return {}', (done) ->
+			rsmq.oldestDueMessage {qname: queue4.name}, (err, resp) ->
+				should.not.exist(err)
+				should.not.exist(resp.id)
+				done()
+				return
+			return
+
+		it 'Send message 1', (done) ->
+			rsmq.sendMessage {qname: queue4.name, message: "Hello"}, (err, resp) ->
+				should.not.exist(err)
+				q4m1 = resp
+				done()
+				return
+			return
+
+		it 'wait 100ms', (done) -> setTimeout(done, 100)
+
+		it 'Send message 2', (done) ->
+			rsmq.sendMessage {qname: queue4.name, message: "World"}, (err, resp) ->
+				should.not.exist(err)
+				q4m2 = resp
+				done()
+				return
+			return
+
+		it 'oldestDueMessage. Should return message 1 and how long it has been due', (done) ->
+			rsmq.oldestDueMessage {qname: queue4.name}, (err, resp) ->
+				should.not.exist(err)
+				resp.id.should.equal(q4m1)
+				resp.dueSince.should.be.a.Number()
+				resp.dueFor.should.be.aboveOrEqual(90)
+				done()
+				return
+			return
+
+		it 'oldestDueMessage again. Should not have received message 1', (done) ->
+			rsmq.oldestDueMessage {qname: queue4.name}, (err, resp) ->
+				should.not.exist(err)
+				resp.id.should.equal(q4m1)
+				rsmq.getQueueAttributes {qname: queue4.name}, (err, resp) ->
+					should.not.exist(err)
+					resp.msgs.should.equal(3)
+					resp.totalrecv.should.equal(0)
+					done()
+					return
+				return
+			return
+
+		it 'Receive a message. Should return message 1', (done) ->
+			rsmq.receiveMessage {qname: queue4.name}, (err, resp) ->
+				should.not.exist(err)
+				resp.id.should.equal(q4m1)
+				done()
+				return
+			return
+
+		it 'oldestDueMessage. Should return message 2', (done) ->
+			rsmq.oldestDueMessage {qname: queue4.name}, (err, resp) ->
+				should.not.exist(err)
+				resp.id.should.equal(q4m2)
+				done()
+				return
+			return
+
+		it 'Receive a message. Should return message 2', (done) ->
+			rsmq.receiveMessage {qname: queue4.name}, (err, resp) ->
+				should.not.exist(err)
+				resp.id.should.equal(q4m2)
+				done()
+				return
+			return
+
+		it 'oldestDueMessage with every due message in flight. Should return {}', (done) ->
+			rsmq.oldestDueMessage {qname: queue4.name}, (err, resp) ->
+				should.not.exist(err)
+				should.not.exist(resp.id)
+				done()
+				return
+			return
+
+		it 'Set new visibility timeout of message 1 to 0s', (done) ->
+			rsmq.changeMessageVisibility {qname: queue4.name, id: q4m1, vt: 0}, (err, resp) ->
+				should.not.exist(err)
+				resp.should.equal(1)
+				done()
+				return
+			return
+
+		it 'oldestDueMessage. Should return message 1 again', (done) ->
+			rsmq.oldestDueMessage {qname: queue4.name}, (err, resp) ->
+				should.not.exist(err)
+				resp.id.should.equal(q4m1)
+				done()
+				return
+			return
+
+		it 'oldestDueMessageAsync. Should return message 1', () ->
+			rsmq.oldestDueMessageAsync({qname: queue4.name}).then((resp) ->
+				resp.id.should.equal(q4m1)
+			)
+
+		it 'Delete queue4', (done) ->
+			rsmq.deleteQueue {qname: queue4.name}, (err, resp) ->
+				should.not.exist(err)
+				resp.should.equal(1)
+				done()
+				return
+			return
+		return
 	return

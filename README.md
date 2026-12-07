@@ -388,6 +388,43 @@ rsmq.popMessage({ qname: "myqueue" }, function (err, resp) {
 });
 ```
 
+#### oldestDueMessage(options, callback)
+
+Look at the message `receiveMessage` would return next, **without receiving it**. Nothing in the queue is changed: the message stays visible and its receive counter is untouched.
+
+Use it to monitor a queue: a message that stays due for a long time means the queue's consumers are stalled or falling behind.
+
+A message is due once it is visible. A message that was sent with a `delay`, or that is hidden by a `vt` after being received, is not due until that time has passed. A received message that is never deleted becomes due again when its `vt` expires.
+
+Parameters:
+
+-   `qname` (String): The Queue name.
+
+Returns an object:
+
+-   `id` (String): The internal message id.
+-   `dueSince` (Number): Timestamp (epoch in ms, Redis server time) of when this message became due.
+-   `dueFor` (Number): How long this message has been due, in ms. Measured with the Redis server time, so it does not depend on the caller's clock.
+
+Note: Will return an empty object if no message is due
+
+Example:
+
+```javascript
+rsmq.oldestDueMessage({ qname: "myqueue" }, function (err, resp) {
+	if (err) {
+		console.error(err);
+		return;
+	}
+
+	if (resp.id) {
+		console.log("Oldest message has been waiting for", resp.dueFor, "ms");
+	} else {
+		console.log("Nothing is waiting.");
+	}
+});
+```
+
 #### changeMessageVisibility(options, callback)
 
 Change the visibility timer of a single message.
