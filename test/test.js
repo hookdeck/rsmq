@@ -953,6 +953,188 @@
         done();
       });
     });
+    describe('Oldest due message', function() {
+      var q4m1, q4m2, queue4;
+      queue4 = {
+        name: "test4oldestdue"
+      };
+      q4m1 = null;
+      q4m2 = null;
+      it('should delete a leftover queue', function(done) {
+        rsmq.deleteQueue({
+          qname: queue4.name
+        }, function(err) {
+          done();
+        });
+      });
+      it('Should fail: oldestDueMessage of bogus queue', function(done) {
+        rsmq.oldestDueMessage({
+          qname: "sdfsdfsdf"
+        }, function(err, resp) {
+          err.message.should.equal("Queue not found");
+          done();
+        });
+      });
+      it('Create a new queue: queue4', function(done) {
+        rsmq.createQueue({
+          qname: queue4.name
+        }, function(err, resp) {
+          should.not.exist(err);
+          resp.should.equal(1);
+          done();
+        });
+      });
+      it('oldestDueMessage of an empty queue. Should return {}', function(done) {
+        rsmq.oldestDueMessage({
+          qname: queue4.name
+        }, function(err, resp) {
+          should.not.exist(err);
+          should.not.exist(resp.id);
+          done();
+        });
+      });
+      it('Send a delayed message', function(done) {
+        rsmq.sendMessage({
+          qname: queue4.name,
+          message: "Later",
+          delay: 10
+        }, function(err, resp) {
+          should.not.exist(err);
+          done();
+        });
+      });
+      it('oldestDueMessage with only a delayed message. Should return {}', function(done) {
+        rsmq.oldestDueMessage({
+          qname: queue4.name
+        }, function(err, resp) {
+          should.not.exist(err);
+          should.not.exist(resp.id);
+          done();
+        });
+      });
+      it('Send message 1', function(done) {
+        rsmq.sendMessage({
+          qname: queue4.name,
+          message: "Hello"
+        }, function(err, resp) {
+          should.not.exist(err);
+          q4m1 = resp;
+          done();
+        });
+      });
+      it('wait 100ms', function(done) {
+        return setTimeout(done, 100);
+      });
+      it('Send message 2', function(done) {
+        rsmq.sendMessage({
+          qname: queue4.name,
+          message: "World"
+        }, function(err, resp) {
+          should.not.exist(err);
+          q4m2 = resp;
+          done();
+        });
+      });
+      it('oldestDueMessage. Should return message 1 and how long it has been due', function(done) {
+        rsmq.oldestDueMessage({
+          qname: queue4.name
+        }, function(err, resp) {
+          should.not.exist(err);
+          resp.id.should.equal(q4m1);
+          resp.dueSince.should.be.a.Number();
+          resp.dueFor.should.be.aboveOrEqual(90);
+          done();
+        });
+      });
+      it('oldestDueMessage again. Should not have received message 1', function(done) {
+        rsmq.oldestDueMessage({
+          qname: queue4.name
+        }, function(err, resp) {
+          should.not.exist(err);
+          resp.id.should.equal(q4m1);
+          rsmq.getQueueAttributes({
+            qname: queue4.name
+          }, function(err, resp) {
+            should.not.exist(err);
+            resp.msgs.should.equal(3);
+            resp.totalrecv.should.equal(0);
+            done();
+          });
+        });
+      });
+      it('Receive a message. Should return message 1', function(done) {
+        rsmq.receiveMessage({
+          qname: queue4.name
+        }, function(err, resp) {
+          should.not.exist(err);
+          resp.id.should.equal(q4m1);
+          done();
+        });
+      });
+      it('oldestDueMessage. Should return message 2', function(done) {
+        rsmq.oldestDueMessage({
+          qname: queue4.name
+        }, function(err, resp) {
+          should.not.exist(err);
+          resp.id.should.equal(q4m2);
+          done();
+        });
+      });
+      it('Receive a message. Should return message 2', function(done) {
+        rsmq.receiveMessage({
+          qname: queue4.name
+        }, function(err, resp) {
+          should.not.exist(err);
+          resp.id.should.equal(q4m2);
+          done();
+        });
+      });
+      it('oldestDueMessage with every due message in flight. Should return {}', function(done) {
+        rsmq.oldestDueMessage({
+          qname: queue4.name
+        }, function(err, resp) {
+          should.not.exist(err);
+          should.not.exist(resp.id);
+          done();
+        });
+      });
+      it('Set new visibility timeout of message 1 to 0s', function(done) {
+        rsmq.changeMessageVisibility({
+          qname: queue4.name,
+          id: q4m1,
+          vt: 0
+        }, function(err, resp) {
+          should.not.exist(err);
+          resp.should.equal(1);
+          done();
+        });
+      });
+      it('oldestDueMessage. Should return message 1 again', function(done) {
+        rsmq.oldestDueMessage({
+          qname: queue4.name
+        }, function(err, resp) {
+          should.not.exist(err);
+          resp.id.should.equal(q4m1);
+          done();
+        });
+      });
+      it('oldestDueMessageAsync. Should return message 1', function() {
+        return rsmq.oldestDueMessageAsync({
+          qname: queue4.name
+        }).then(function(resp) {
+          return resp.id.should.equal(q4m1);
+        });
+      });
+      it('Delete queue4', function(done) {
+        rsmq.deleteQueue({
+          qname: queue4.name
+        }, function(err, resp) {
+          should.not.exist(err);
+          resp.should.equal(1);
+          done();
+        });
+      });
+    });
   });
 
 }).call(this);

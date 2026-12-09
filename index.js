@@ -454,6 +454,35 @@ class RedisSMQ extends EventEmitter {
                 cb(null, resp[0]);
             });
         };
+        this.oldestDueMessage = (options, cb) => {
+            if (this._validate(options, ["qname"], cb) === false)
+                return;
+            const key = `${this.redisns}${options.qname}`;
+            const mc = [
+                ["hget", `${key}:Q`, "vt"],
+                ["time"],
+                ["zrange", key, 0, 0, "WITHSCORES"],
+            ];
+            this.redis.multi(mc).exec((err, resp) => {
+                if (err) {
+                    this._handleError(cb, err);
+                    return;
+                }
+                if (resp[0] === null) {
+                    this._handleError(cb, "queueNotFound");
+                    return;
+                }
+                const ms = this._formatZeroPad(Number(resp[1][1]), 6);
+                const ts = Number(resp[1][0] + ms.toString(10).slice(0, 3));
+                const [id, score] = resp[2];
+                const dueSince = Number(score);
+                if (id === undefined || dueSince > ts) {
+                    cb(null, {});
+                    return;
+                }
+                cb(null, { id: id, dueSince: dueSince, dueFor: ts - dueSince });
+            });
+        };
         this.setQueueAttributes = (options, cb) => {
             const props = ["vt", "maxsize", "delay"];
             let k = [];
@@ -607,6 +636,7 @@ class RedisSMQ extends EventEmitter {
                 "receiveMessage",
                 "sendMessage",
                 "messageExists",
+                "oldestDueMessage",
                 "setQueueAttributes",
                 "quit",
             ], this.asyncify);
